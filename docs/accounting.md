@@ -31,7 +31,17 @@ Checking a payday opens actual amount and receipt date. Receipt fields replace o
 
 Each paycheck belongs to the planning month where it was added. Its planned payday and actual receipt date may be in a different month or year. For example, November income can have a December 4 payday and a December 5 receipt. Both dates are preserved, and the income remains in November's budget and balances; no second entry is created in December. Received totals are receipts for that plan, not a calendar-month bank statement. Only real calendar dates are accepted, and a receipt cannot be dated in the future according to the workspace date. A closed plan must be reopened before adding or updating a receipt.
 
-Payday generation uses the first payday's calendar month, independently of the selected planning month, and shows the exact dates, count and total before saving. Only dates within that payday month are generated in one batch; a separate batch can add more dates to the same plan. Twice-monthly generation uses a first day from 1–15 and a second day 15 days later. Monthly category templates do not copy receipts, spending, or paychecks. Pending cross-month income affects the owning plan's forecast but cannot fund confirmed savings or goals until marked received; corrections and undo update the same receipt.
+Payday generation uses the first payday's calendar month, independently of the selected planning month, and shows the exact dates, count and total before saving. Only dates within that payday month are generated in one batch; a separate batch can add more dates to the same plan. Twice-monthly generation uses a first day from 1–15 and a second day 15 days later. Pending cross-month income affects the owning plan's forecast but cannot fund confirmed savings or goals until marked received; corrections and undo update the same receipt.
+
+## New monthly plans
+
+Creating a month defaults to the closest earlier populated plan, skipping blank months. Users can choose another source month, start blank, or carry only expense budgets or only income. The creation form allows reviewing and adjusting category amounts, income estimates, and payday dates, or omitting individual entries. Existing destination plans are opened without overwriting their data.
+
+Category names, allocated budgets, icons and colors carry forward with new IDs. Expected income amounts, sources and notes carry forward as independent, unchecked entries with new IDs. Actual receipts, recorded expenses, closed status and goal allocations are never copied. Adding a new plan changes the forecast but cannot increase confirmed savings before income is received.
+
+Payday dates preserve any next-month or earlier-month offset. Within each source and payday month, two or more dates consistently seven or fourteen days apart suggest a weekly or biweekly schedule. By default that interval continues into the destination payday month, including a fifth weekly or third biweekly paycheck when appropriate. The form labels this as a suggestion based on existing dates, supports choosing calendar-date timing instead, and lets users edit or omit every proposed payday. No payroll-provider or holiday calendar is consulted.
+
+Other income uses the same day of the month, shifted by the distance between planning months; days beyond a shorter month's end use its last day. A November plan's single December 4 payday therefore becomes a December plan's January 4 payday. Amounts and notes repeat in source order for generated schedules, and all dates and amounts remain editable after creation.
 
 ## Savings and goals
 

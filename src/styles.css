@@ -2313,6 +2313,83 @@ select {
   margin-top: 6px;
   line-height: 1.7;
 }
+.month-template-section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.month-template-section > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.month-template-section > summary > span {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--mint);
+  color: var(--green-ink);
+  font-size: 13px;
+}
+.month-template-section > p,
+.month-income-item > p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.month-template-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+.month-budget-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: end;
+  gap: 10px;
+}
+.month-budget-item > button {
+  margin-bottom: 6px;
+}
+.month-income-item {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.month-income-item > .row > b {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.month-income-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.month-template-list .field,
+.month-template-list .amount-input,
+.month-template-list input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.month-template-list .field > span:first-child {
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .month-income-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .confirm-copy {
   font-size: 14px;
   color: var(--muted);

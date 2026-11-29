@@ -24,10 +24,17 @@ import {
 import { PHOTO_TYPES, prepareProfilePhoto } from "./lib/profile-photo";
 import { isState } from "./lib/snapshot";
 import {
+  defaultTemplateSource,
+  incomeTiming,
+  isPlanningMonth,
+  monthTemplate,
+  templateIncome,
+  type PaydayTiming,
+} from "./lib/month-template";
+import {
   blankMonth,
   categorySpent,
   colors,
-  copyBudgets,
   dateLabel,
   dollars,
   goalSaved,
@@ -1020,28 +1027,72 @@ function ReceiveForm({ dialog, onClose }: DialogProps) {
 
 function MonthForm({ dialog, onClose }: DialogProps) {
   const { s, m, edit } = useWorkspace();
-  const [key, setKey] = useState(dialog.month || shiftMonth(m.key, 1));
-  const [copy, setCopy] = useState(m.categories.length > 0);
+  const initialKey = dialog.month || shiftMonth(m.key, 1);
+  const [key, setKey] = useState(initialKey);
+  const [sourceKey, setSourceKey] = useState(
+    () => defaultTemplateSource(s, initialKey)?.key || "",
+  );
+  const [draft, setDraft] = useState(() =>
+    isPlanningMonth(initialKey)
+      ? monthTemplate(s.months[sourceKey], initialKey)
+      : blankMonth(initialKey),
+  );
+  const [copyExpenses, setCopyExpenses] = useState(true);
+  const [copyIncome, setCopyIncome] = useState(true);
+  const [timing, setTiming] = useState<PaydayTiming>("patterns");
   const exists = !!s.months[key];
+  const source = s.months[sourceKey];
+  const sources = Object.values(s.months)
+    .filter((plan) =>
+      plan.key !== key && (plan.categories.length || plan.paychecks.length),
+    )
+    .sort((a, b) => b.key.localeCompare(a.key));
+  function changeMonth(next: string) {
+    setKey(next);
+    const from = defaultTemplateSource(s, next);
+    setSourceKey(from?.key || "");
+    setDraft(
+      isPlanningMonth(next) ? monthTemplate(from, next, timing) : blankMonth(next),
+    );
+  }
   return (
     <Modal
       title="A fresh month. A fresh plan."
-      subtitle="Every month gets its own income, budgets, and spending."
+      subtitle="Your usual income and expenses, ready for a new month."
       onClose={onClose}
     >
       <Form
         onClose={onClose}
         label={exists ? "Open this month" : "Create monthly plan"}
-        onSave={() => {
-          if (!/^\d{4}-\d{2}$/.test(key) || key < "2000-01" || key > "2100-12")
+        onSave={(data) => {
+          if (!isPlanningMonth(key))
             throw new Error("Choose a month between 2000 and 2100.");
+          const plan = exists
+            ? s.months[key]
+            : {
+                ...draft,
+                categories: copyExpenses
+                  ? draft.categories.map((c) => ({
+                      ...c, budget: toCents(str(data, `budget-${c.id}`)),
+                    }))
+                  : [],
+                paychecks: copyIncome
+                  ? draft.paychecks.map((p) => {
+                      const date = str(data, `payday-${p.id}`);
+                      if (!isCalendarDate(date))
+                        throw new Error("Choose a valid payday for each income entry.");
+                      return { ...p, date, expected: positive(data, `income-${p.id}`) };
+                    })
+                  : [],
+              };
           edit(
             (d) => {
-              if (!d.months[key])
-                d.months[key] = copy ? copyBudgets(m, key) : blankMonth(key);
+              if (!d.months[key]) d.months[key] = plan;
               d.selectedMonth = key;
             },
-            exists ? "Monthly plan opened." : "A fresh monthly plan is ready.",
+            exists
+              ? "Monthly plan opened."
+              : "Your new plan is ready. Adjust it anytime.",
           );
         }}
       >
@@ -1049,7 +1100,7 @@ function MonthForm({ dialog, onClose }: DialogProps) {
           <input
             type="month"
             value={key}
-            onChange={(e) => setKey(e.target.value)}
+            onChange={(e) => changeMonth(e.target.value)}
             min="2000-01"
             max="2100-12"
             required
@@ -1060,28 +1111,150 @@ function MonthForm({ dialog, onClose }: DialogProps) {
             You already have a plan for {monthLabel(key)}. Your existing
             information will be opened.
           </div>
-        ) : (
+        ) : isPlanningMonth(key) ? (
           <>
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={copy}
-                onChange={(e) => setCopy(e.target.checked)}
-              />
-              <span>
-                <b>Bring my category budgets along</b>
-                <small>
-                  Copy the {m.categories.length} budgets from{" "}
-                  {monthLabel(m.key)}. Expenses and income receipts start fresh.
-                </small>
-              </span>
-            </label>
-            <div className="soft-box small">
-              Income sources and savings goals stay with your profile. Schedule
-              this month’s paychecks after creating the plan.
+            <Field label="Start with a previous plan">
+              <select
+                value={sourceKey}
+                onChange={(e) => {
+                  setSourceKey(e.target.value);
+                  setDraft(monthTemplate(s.months[e.target.value], key, timing));
+                }}
+              >
+                <option value="">Start with a blank plan</option>
+                {sources.map((plan) => (
+                  <option key={plan.key} value={plan.key}>
+                    {monthLabel(plan.key)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {source && (
+              <>
+                <label className="checkbox-field">
+                  <input
+                    type="checkbox"
+                    checked={copyExpenses}
+                    onChange={(e) => setCopyExpenses(e.target.checked)}
+                  />
+                  <span>
+                    <b>Carry over expense budgets</b>
+                    <small>Reuse the categories and amounts from {monthLabel(source.key)}.</small>
+                  </span>
+                </label>
+                <label className="checkbox-field">
+                  <input
+                    type="checkbox"
+                    checked={copyIncome}
+                    onChange={(e) => setCopyIncome(e.target.checked)}
+                  />
+                  <span>
+                    <b>Carry over expected income</b>
+                    <small>Keep income sources, amounts, and notes. Move payday dates forward with the plan.</small>
+                  </span>
+                </label>
+                {copyIncome && incomeTiming(source).some((item) => item.days) && (
+                  <Field
+                    label="Payday timing"
+                    hint="Patterns are suggested from your existing dates. Review holidays and any changes before saving."
+                  >
+                    <select
+                      value={timing}
+                      onChange={(e) => {
+                        const next = e.target.value as PaydayTiming;
+                        setTiming(next);
+                        setDraft((old) => ({
+                          ...old, paychecks: templateIncome(source, key, next),
+                        }));
+                      }}
+                    >
+                      <option value="patterns">Continue weekly / every-two-week patterns</option>
+                      <option value="calendar">Keep the same dates each month</option>
+                    </select>
+                  </Field>
+                )}
+                {copyExpenses && draft.categories.length > 0 && (
+                  <details className="month-template-section">
+                    <summary>Review expense budgets <span>{draft.categories.length}</span></summary>
+                    <div className="month-template-list">
+                      {draft.categories.map((c) => (
+                        <div className="month-budget-item" key={c.id}>
+                          <Field label={c.name}>
+                            <Amount name={`budget-${c.id}`} cents={c.budget} />
+                          </Field>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Leave out ${c.name} budget`}
+                            onClick={() => setDraft((old) => ({
+                              ...old,
+                              categories: old.categories.filter((item) => item.id !== c.id),
+                            }))}
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                {copyIncome && draft.paychecks.length > 0 && (
+                  <details className="month-template-section">
+                    <summary>Review income dates <span>{draft.paychecks.length}</span></summary>
+                    <p>
+                      {timing === "patterns"
+                        ? "Regular weekly and every-two-week dates continue into the new month. Other income keeps its calendar dates."
+                        : "Dates use the same day of the month, or the last day for shorter months."}{" "}
+                      Review every payday and leave out any one-time income.
+                    </p>
+                    <div className="month-template-list">
+                      {draft.paychecks.map((p, index) => {
+                        const name = s.sources.find((item) => item.id === p.sourceId)?.name || "Income";
+                        return (
+                          <div className="month-income-item" key={p.id}>
+                            <div className="row between">
+                              <b>{name}</b>
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={`Leave out ${name} income ${index + 1}`}
+                                onClick={() => setDraft((old) => ({
+                                  ...old,
+                                  paychecks: old.paychecks.filter((item) => item.id !== p.id),
+                                }))}
+                              >
+                                <Trash2 size={17} />
+                              </button>
+                            </div>
+                            <div className="month-income-fields">
+                              <Field label="Payday">
+                                <input
+                                  type="date"
+                                  name={`payday-${p.id}`}
+                                  defaultValue={p.date}
+                                  required
+                                  aria-label={`${name} payday ${index + 1}`}
+                                />
+                              </Field>
+                              <Field label="Expected income">
+                                <Amount name={`income-${p.id}`} cents={p.expected} />
+                              </Field>
+                            </div>
+                            {p.note && <p>{p.note}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
+              </>
+            )}
+            <div className="soft-box small" role="status">
+              {source ? `${copyExpenses ? draft.categories.length : 0} expense budgets and ${copyIncome ? draft.paychecks.length : 0} expected income entries ready for ${monthLabel(key)}. ` : "Start fresh, then add your income and expense budgets. "}
+              Income starts unchecked and recorded spending starts at $0. You can edit the plan after creating it.
             </div>
           </>
-        )}
+        ) : null}
       </Form>
     </Modal>
   );
